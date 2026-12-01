@@ -5,12 +5,19 @@ namespace Renderer;
 
 /// <summary>
 /// A model, its orientation and zoom, and how they are drawn into a
-/// <see cref="RenderTarget"/>: the model fitted to the target, lit, with a
-/// flat drop shadow behind it. Used for the main view and the thumbnails.
+/// <see cref="RenderTarget"/>: the model fitted to the target, in perspective,
+/// lit, with a flat drop shadow behind it. Used for the main view and the thumbnails.
 /// </summary>
 public sealed class Viewport
 {
     public const int MinZoom = 2, MaxZoom = 20, DefaultZoom = 10;   // tenths
+
+    // Distance from the eye to the model's centre, in radii of the model's
+    // bounding sphere: the smaller, the stronger the perspective.
+    private const float EyeDistanceInRadii = 4f;
+
+    // Depth (1/w) of the shadow: behind anything the projection can produce.
+    private const float ShadowDepth = 0f;
 
     /// <summary>
     /// Directional light in screen space: from the upper left towards the
@@ -34,7 +41,8 @@ public sealed class Viewport
 
     public bool DrawShadow { get; set; } = true;
 
-    public static Matrix4x4 InitialRotation => RotationX(30f) * RotationY(30f);
+    // turned first, then tilted towards the viewer, so vertical edges stay upright on screen
+    public static Matrix4x4 InitialRotation => RotationY(30f) * RotationX(30f);
 
     // Screen space is Y-down, so to a viewer the right-handed rotations of
     // System.Numerics run the other way round; these helpers take the angle
@@ -51,24 +59,42 @@ public sealed class Viewport
         float extent = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
         if (extent <= 0f) return;
         float scale = Math.Min(target.Width, target.Height) / 2f / extent * (Zoom / 10f);
-        var centre = new Vector3(target.Width / 2f, target.Height / 2f, 0f);
+        var centre = new Vector2(target.Width / 2f, target.Height / 2f);
+
+        // The eye looks at the model's centre from the +Z side. Its distance
+        // follows the size of the model on screen, so zooming scales the
+        // picture without changing the perspective, and the model (which never
+        // reaches further than one radius) always stays in front of the eye.
+        float eyeDistance = scale * size.Length() / 2f * EyeDistanceInRadii;
 
         if (_scratch.Length < model.VertexCount) _scratch = new Vertex[model.VertexCount];
         Span<Vertex> vertices = _scratch.AsSpan(0, model.VertexCount);
 
+        model.Transform(Matrix4x4.CreateScale(scale) * Rotation, vertices);
+        Project(vertices, centre, eyeDistance);
+        Rasterizer.Draw(target, vertices, Shading.Lit(ModelColor, model.Texture, LightDirection, new Vector3(centre, eyeDistance)));
+
         if (DrawShadow)
         {
-            // the model flattened onto the screen plane, pushed back and
-            // offset down-left, as if lit from the upper right
+            // the silhouette of the model, offset down-left as if lit from the
+            // upper right and pushed behind everything; drawn after the model,
+            // so the Z-test keeps it out of the model's pixels
             float offset = 100f * (Zoom / 10f);
-            Matrix4x4 shadow = Matrix4x4.CreateScale(scale) * Rotation * Matrix4x4.CreateScale(1f, 1f, 0f) *
-                               Matrix4x4.CreateTranslation(centre + new Vector3(-offset, offset, -1000f));
-            model.Transform(shadow, vertices);
+            foreach (ref Vertex vertex in vertices)
+                vertex.Position = new Vector3(vertex.Position.X - offset, vertex.Position.Y + offset, ShadowDepth);
             Rasterizer.Draw(target, vertices, Shading.Unlit(ShadowColor));
         }
+    }
 
-        Matrix4x4 world = Matrix4x4.CreateScale(scale) * Rotation * Matrix4x4.CreateTranslation(centre);
-        model.Transform(world, vertices);
-        Rasterizer.Draw(target, vertices, Shading.Lit(ModelColor, model.Texture, LightDirection));
+    // Perspective projection of view-space vertices (origin at the model's
+    // centre, +Z towards the viewer) into the screen space the rasterizer expects.
+    private static void Project(Span<Vertex> vertices, Vector2 centre, float eyeDistance)
+    {
+        foreach (ref Vertex vertex in vertices)
+        {
+            Vector3 position = vertex.Position;
+            float inverseW = eyeDistance / (eyeDistance - position.Z);
+            vertex.Position = new Vector3(centre.X + position.X * inverseW, centre.Y + position.Y * inverseW, inverseW);
+        }
     }
 }

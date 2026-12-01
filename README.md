@@ -1,4 +1,6 @@
-Software render on C# (WinForms, GDI+)
+# Sharp Soft Render
+
+A software 3D renderer written in C#: every pixel is computed on the CPU, with no GPU API involved. WinForms and GDI+ are used only to show the finished frame and to decode textures.
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/makarov-mm?style=flat&logo=github)](https://github.com/sponsors/makarov-mm)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -9,7 +11,11 @@ Software render on C# (WinForms, GDI+)
 ![Renderer](https://img.shields.io/badge/renderer-CPU-blue)
 ![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
 
-Features:
+![Textured torus](Screenshots/screenshot3.png)
+
+## Features
+
+- Perspective projection with perspective-correct interpolation of UV and normals
 - Barycentric triangle rasterizer with a Z-buffer and per-pixel interpolation of depth, UV and normals; edge functions are stepped incrementally along each scanline
 - Texture mapping: bilinear filtering, repeat wrapping (PNG/JPG/BMP via GDI+)
 - Per-pixel lighting: Lambert diffuse + Blinn-Phong specular + ambient, smooth (Phong) shading for models with vertex normals, flat shading for CAD meshes
@@ -17,69 +23,63 @@ Features:
 - DXF loader: MESH (AcDbSubDMesh, faces of any size) and 3DFACE entities
 - Flat drop shadow, thumbnails of every model in `Objects/`, per-monitor DPI awareness
 - Math on `System.Numerics` (`Vector3`, `Matrix4x4`), no per-pixel allocations; the frame is rendered into an `int[]` colour buffer and blitted into a bitmap once
-- Sample textured models included: crate cube, planet sphere, checkered torus
+- Sample models included: textured crate cube, planet sphere and checkered torus (OBJ), four CAD parts (DXF)
 
-Controls:
+## Controls
 
 | Input | Action |
 | --- | --- |
+| Click a thumbnail | Show that model |
 | Left mouse drag | Rotate the model |
-| Mouse wheel, zoom buttons, `Q` / `E` | Zoom out / in |
+| Mouse wheel, zoom buttons | Zoom in / out |
+| `Q` / `E` | Zoom out / in while held |
 | `W` / `S`, `A` / `D` | Tilt / turn the model while held |
 
-Build and run (Windows, .NET 11 SDK):
+The window title shows the frame time and the triangle count of the current model.
+
+## Build and Run
+
+Requires Windows and the .NET 11 SDK.
 
 ```
 cd Sources
 dotnet run -c Release
 ```
 
+Or open `Sources/Renderer.slnx` in Visual Studio.
+
 Models are picked up from the `Objects` folder next to the executable; drop in any `.obj` (with its `.mtl` and textures) or `.dxf` file.
 
-Layout of `Sources/`:
+## Project Layout
+
+All sources are in `Sources/`:
 
 | File | Role |
 | --- | --- |
 | `Program.cs`, `MainForm.cs` | WinForms host: thumbnails list, zoom buttons, the view, input |
-| `Viewport.cs` | model + rotation + zoom, fitted to a render target, with the drop shadow |
+| `Viewport.cs` | model + rotation + zoom, fitted to a render target and projected, with the drop shadow |
 | `Rasterizer.cs` | triangle fill, Z-test, texturing and lighting |
 | `RenderTarget.cs` | colour and depth buffers |
 | `Mesh.cs`, `Vertex.cs` | triangle list, bounds, flat and smooth normals |
 | `Texture.cs`, `TextureIO.cs` | bilinear sampling; GDI+ decoding and the bitmap blit |
 | `IModelLoader.cs`, `ObjLoader.cs`, `DxfLoader.cs` | file formats |
 
-Please, visit my page on [https://www.linkedin.com/in/makarov-mm/](https://www.linkedin.com/in/makarov-mm/)
+The renderer core (`Rasterizer`, `RenderTarget`, `Mesh`, `Texture`, the loaders) does not depend on WinForms; only `MainForm` and `TextureIO` touch the UI and GDI+.
 
-![Soft Renderer](Screenshots/screenshot1.png)
+## More Screenshots
 
-![Soft Renderer](Screenshots/screenshot3.png)
+![CAD part loaded from DXF](Screenshots/screenshot1.png)
+
+![CAD part loaded from DXF](Screenshots/screenshot2.png)
 
 ## License
 
-MIT License
-
-Copyright (c) 2026 Mykhailo Makarov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+[MIT](LICENSE) © 2026 Mykhailo Makarov
 
 ## Support
 
 If you found this project interesting or useful, you can support my work:
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/makarov-mm?style=flat&logo=github)](https://github.com/sponsors/makarov-mm)
+
+You can also find me on [LinkedIn](https://www.linkedin.com/in/makarov-mm/).

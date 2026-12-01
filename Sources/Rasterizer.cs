@@ -12,6 +12,13 @@ public readonly record struct Shading
     /// <summary>Unit direction towards the light, in screen space; null = unlit.</summary>
     public Vector3? LightDirection { get; init; }
 
+    /// <summary>
+    /// The eye of the perspective projection: the pixel it is above and its
+    /// distance from the screen plane, in pixels. Decides which side of a
+    /// surface is lit; null = the viewer is straight ahead of every pixel.
+    /// </summary>
+    public Vector3? Eye { get; init; }
+
     public float Ambient { get; init; }
     public float SpecularStrength { get; init; }
     public float Shininess { get; init; }
@@ -19,12 +26,13 @@ public readonly record struct Shading
     public static Shading Unlit(Color color) => new() { BaseColor = color };
 
     /// <summary>Lambert diffuse + Blinn-Phong specular + ambient, Phong (per-pixel normal) shading.</summary>
-    public static Shading Lit(Color baseColor, Texture? texture, Vector3 lightDirection,
+    public static Shading Lit(Color baseColor, Texture? texture, Vector3 lightDirection, Vector3? eye = null,
                               float ambient = 0.15f, float specularStrength = 0.35f, float shininess = 32f) => new()
     {
         BaseColor = baseColor,
         Texture = texture,
         LightDirection = Vector3.Normalize(lightDirection),
+        Eye = eye,
         Ambient = ambient,
         SpecularStrength = specularStrength,
         Shininess = shininess,
@@ -33,11 +41,18 @@ public readonly record struct Shading
 
 /// <summary>
 /// Barycentric triangle rasterizer with a Z-buffer. Vertices are expected in
-/// screen space (pixels, +Z towards the viewer); the pipeline is orthographic,
-/// so affine interpolation of depth, UV and normals is exact.
+/// screen space: X and Y in pixels, Z = 1/w, the reciprocal of the perspective
+/// divisor (larger = closer to the viewer). 1/w is affine across a triangle on
+/// screen, so it serves as the depth, and UV and normals are interpolated
+/// perspective-correctly through it.
 /// </summary>
 public static class Rasterizer
 {
+    // The barycentric coordinates are stepped along a scanline, so rounding
+    // errors add up; without some slack a pixel centre lying almost exactly on
+    // an edge shared by two triangles can be rejected by both, leaving a hole.
+    private const float EdgeTolerance = -1e-5f;
+
     /// <summary>Draws a triangle list: three consecutive vertices per triangle.</summary>
     public static void Draw(RenderTarget target, ReadOnlySpan<Vertex> triangles, in Shading shading)
     {
@@ -61,16 +76,24 @@ public static class Rasterizer
         if (minX > maxX || minY > maxY) return;
 
         // Barycentric coordinates as signed sub-areas over the signed area:
-        // inside iff all three are >= 0, whatever the winding. They are affine
+        // inside iff none of the three is negative, whatever the winding. They are affine
         // in x, so each row starts from the exact value and steps by a constant.
         float invArea = 1f / area;
         float db0dx = -(y2 - y1) * invArea, db0dy = (x2 - x1) * invArea;
         float db1dx = -(y0 - y2) * invArea, db1dy = (x0 - x2) * invArea;
         float startX = minX + 0.5f;
 
+        // attributes pre-multiplied by 1/w: interpolated affinely and divided
+        // by the interpolated 1/w, they come out perspective-correct
+        Vector2 uv0 = v0.Uv * z0, uv1 = v1.Uv * z1, uv2 = v2.Uv * z2;
+        Vector3 n0 = v0.Normal * z0, n1 = v1.Normal * z1, n2 = v2.Normal * z2;
+
         bool lit = shading.LightDirection.HasValue;
         Vector3 light = shading.LightDirection.GetValueOrDefault();
-        // the view direction is +Z, so the Blinn-Phong half vector is constant
+        bool perspective = shading.Eye.HasValue;
+        Vector3 eye = shading.Eye.GetValueOrDefault();
+        // the highlight treats the viewer as distant (view direction +Z), so
+        // the Blinn-Phong half vector is constant
         Vector3 half = lit ? Vector3.Normalize(light + Vector3.UnitZ) : Vector3.Zero;
         float specularScale = shading.SpecularStrength * 255f;
         int shininess = (int)shading.Shininess;   // integer exponents use repeated multiplication (see Pow)
@@ -89,7 +112,7 @@ public static class Rasterizer
             for (int x = minX; x <= maxX; x++, b0 += db0dx, b1 += db1dx)
             {
                 float b2 = 1f - b0 - b1;
-                if (b0 < 0f || b1 < 0f || b2 < 0f) continue;
+                if (b0 < EdgeTolerance || b1 < EdgeTolerance || b2 < EdgeTolerance) continue;
 
                 float z = b0 * z0 + b1 * z1 + b2 * z2;
                 int index = row + x;
@@ -98,7 +121,7 @@ public static class Rasterizer
                 float r = baseR, g = baseG, b = baseB;
                 if (texture is not null)
                 {
-                    Vector2 uv = b0 * v0.Uv + b1 * v1.Uv + b2 * v2.Uv;
+                    Vector2 uv = (b0 * uv0 + b1 * uv1 + b2 * uv2) / z;
                     int texel = texture.Sample(uv.X, uv.Y);
                     r = (texel >> 16) & 0xFF;
                     g = (texel >> 8) & 0xFF;
@@ -107,18 +130,20 @@ public static class Rasterizer
 
                 if (lit)
                 {
-                    Vector3 n = VectorMath.NormalizeOrZero(b0 * v0.Normal + b1 * v1.Normal + b2 * v2.Normal);
+                    Vector3 n = VectorMath.NormalizeOrZero(b0 * n0 + b1 * n1 + b2 * n2);
                     // two-sided: face the normal towards the viewer, so models
-                    // with inconsistent winding still light correctly
-                    if (n.Z < 0f) n = -n;
+                    // with inconsistent winding still light correctly; in
+                    // perspective the viewer is in a different direction for every pixel
+                    float facing = perspective ? n.X * (eye.X - x - 0.5f) + n.Y * (eye.Y - py) + n.Z * eye.Z : n.Z;
+                    if (facing < 0f) n = -n;
 
                     float diffuse = MathF.Max(0f, Vector3.Dot(n, light));
                     float intensity = shading.Ambient + (1f - shading.Ambient) * diffuse;
                     float specular = 0f;
                     if (specularScale > 0f)
                     {
-                        float facing = Vector3.Dot(n, half);
-                        if (facing > 0f) specular = Pow(facing, shininess, shading.Shininess) * specularScale;
+                        float highlight = Vector3.Dot(n, half);
+                        if (highlight > 0f) specular = Pow(highlight, shininess, shading.Shininess) * specularScale;
                     }
                     r = r * intensity + specular;
                     g = g * intensity + specular;

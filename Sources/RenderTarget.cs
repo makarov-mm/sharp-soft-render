@@ -3,8 +3,8 @@ using System.Drawing;
 namespace Renderer;
 
 /// <summary>
-/// A colour buffer (packed ARGB) with a depth buffer. +Z points at the
-/// viewer: a fragment is visible when its Z is larger than what is stored.
+/// A colour buffer (packed ARGB) with a depth buffer. Larger depth is closer
+/// to the viewer: a fragment is visible when its depth is larger than what is stored.
 /// </summary>
 public sealed class RenderTarget
 {

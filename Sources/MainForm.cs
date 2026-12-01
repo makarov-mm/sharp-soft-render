@@ -14,6 +14,7 @@ internal sealed class MainForm : Form
 {
     private const int ModelsColumnWidth = 150;   // logical pixels
     private const int ThumbnailSize = 100;
+    private const int MaxImageListSize = 256;     // limit of the ImageList control
     private const int KeyRepeatMs = 20;           // held keys act 50 times a second
     private const float KeyRotationDegrees = 5f;  // per repeat
     private const string Title = "Software Renderer";
@@ -49,12 +50,13 @@ internal sealed class MainForm : Form
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty, Padding = Padding.Empty };
         toolbar.Controls.AddRange([_zoomIn, _zoomOut]);
 
+        int thumbnail = Math.Min(LogicalToDeviceUnits(ThumbnailSize), MaxImageListSize);
         _modelList = new ListView
         {
             Dock = DockStyle.Fill,
             MultiSelect = false,
             HideSelection = false,
-            LargeImageList = new ImageList { ImageSize = LogicalToDeviceUnits(new Size(ThumbnailSize, ThumbnailSize)), ColorDepth = ColorDepth.Depth32Bit },
+            LargeImageList = new ImageList { ImageSize = new Size(thumbnail, thumbnail), ColorDepth = ColorDepth.Depth32Bit },
         };
         _modelList.SelectedIndexChanged += (_, _) => OnModelSelected();
 
@@ -240,6 +242,7 @@ internal sealed class MainForm : Form
         {
             _keyRepeat.Dispose();
             _frame?.Dispose();
+            _modelList.LargeImageList?.Dispose();
         }
         base.Dispose(disposing);
     }
