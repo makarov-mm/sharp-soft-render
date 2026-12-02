@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
@@ -250,6 +251,7 @@ internal sealed class MainForm : Form
     /// <summary>Shows the last rendered frame; flicker-free thanks to double buffering.</summary>
     private sealed class RenderPanel : Panel
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Bitmap? Frame { get; set; }
 
         public RenderPanel()
