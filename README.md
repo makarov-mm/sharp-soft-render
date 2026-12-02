@@ -1,15 +1,18 @@
 # Sharp Soft Render
 
-A software 3D renderer written in C#: every pixel is computed on the CPU, with no GPU API involved. WinForms and GDI+ are used only to show the finished frame and to decode textures.
+[![license MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![C#](https://img.shields.io/badge/C%23-239120)
+![.NET 11](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)
+![WinForms](https://img.shields.io/badge/WinForms-512BD4)
+![renderer CPU](https://img.shields.io/badge/renderer-CPU-00599C)
+![Windows](https://img.shields.io/badge/Windows-0078D6)
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/makarov-mm?style=flat&logo=github)](https://github.com/sponsors/makarov-mm)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![C#](https://img.shields.io/badge/C%23-239120)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/makarov-mm/)
 [![Threads](https://img.shields.io/badge/Threads-000000?logo=threads&logoColor=white)](https://www.threads.net/@m.m.makarov)
 [![Instagram](https://img.shields.io/badge/Instagram-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/m.m.makarov/)
-![Renderer](https://img.shields.io/badge/renderer-CPU-blue)
-![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
+
+A software 3D renderer written in C#: every pixel is computed on the CPU, with no GPU API involved. WinForms and GDI+ are used only to show the finished frame and to decode textures.
 
 ![Textured torus](Screenshots/screenshot3.png)
 
@@ -78,8 +81,6 @@ The renderer core (`Rasterizer`, `RenderTarget`, `Mesh`, `Texture`, the loaders)
 
 ## Support
 
-If you found this project interesting or useful, you can support my work:
-
-[![GitHub Sponsors](https://img.shields.io/github/sponsors/makarov-mm?style=flat&logo=github)](https://github.com/sponsors/makarov-mm)
+If you found this project interesting or useful, you can [support my work on GitHub Sponsors](https://github.com/sponsors/makarov-mm).
 
 You can also find me on [LinkedIn](https://www.linkedin.com/in/makarov-mm/).
